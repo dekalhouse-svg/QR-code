@@ -318,40 +318,112 @@ textarea:focus {
 }
 
 .camera-area {
-    margin-top: 20px;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
     overflow: hidden;
     background: #000;
 }
 
+body.camera-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 .camera-area video {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    max-height: 420px;
+    height: 100%;
+    max-height: none;
     display: block;
-    object-fit: contain;
+    object-fit: cover;
+    background: #000;
 }
 
-.camera-controls {
-    padding: 10px;
-    background: #ffffff;
+.camera-topbar {
+    position: absolute;
+    z-index: 2;
+    top: max(18px, env(safe-area-inset-top));
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    color: #fff;
+    font-size: 17px;
+    text-shadow: 0 1px 4px #000;
 }
 
-.secondary-button {
-    background: #e2e8f0;
-    color: #111827;
-}
-
-.secondary-button:hover {
-    background: #cbd5e1;
+.camera-close {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .42);
+    color: #fff;
+    font-size: 25px;
+    cursor: pointer;
 }
 
 .scan-status {
-    background: #ffffff;
-    padding: 10px;
+    position: absolute;
+    z-index: 2;
+    top: calc(50% + 175px);
+    left: 20px;
+    right: 20px;
+    margin: 0;
+    padding: 12px;
     text-align: center;
-    color: #64748b;
-    font-size: 13px;
+    color: #fff;
+    background: transparent;
+    font-size: 15px;
+    text-shadow: 0 1px 5px #000;
+}
+
+.camera-guide {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    width: min(70vw, 390px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, .35);
+    border-radius: 18px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, .12);
+    pointer-events: none;
+}
+
+.camera-guide::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 5px solid transparent;
+    border-radius: 20px;
+    border-top-color: #1683ff;
+    border-left-color: #1683ff;
+    border-right-color: #1683ff;
+    border-bottom-color: #1683ff;
+}
+
+.camera-guide span {
+    position: absolute;
+    top: calc(100% + 28px);
+    left: -20px;
+    right: -20px;
+    color: #fff;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.5;
+    text-shadow: 0 1px 5px #000;
 }
 
 .scan-result {
