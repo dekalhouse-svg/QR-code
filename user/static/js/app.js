@@ -136,6 +136,102 @@ async function openCamera() {
 }
 
 
+/*
+ * Détection renforcée :
+ * - recherche sur l'image entière puis dans plusieurs zones qui ignorent les textes
+ *   et éléments graphiques autour du QR Code ;
+ * - essais en niveaux de gris / contraste renforcé pour les images difficiles ;
+ * - jsQR essaie les deux polarités (QR clair sur fond sombre et inversement).
+ */
+function decodeQrFromCanvas(sourceCanvas, thorough = false) {
+    if (typeof jsQR !== "function") return null;
+
+    const width = sourceCanvas.width;
+    const height = sourceCanvas.height;
+    if (!width || !height) return null;
+
+    const workCanvas = document.createElement("canvas");
+    const workContext = workCanvas.getContext("2d", {willReadFrequently: true});
+
+    const regions = [{x: 0, y: 0, w: width, h: height}];
+
+    if (thorough) {
+        // Fenêtres qui se chevauchent : un QR entouré de texte peut être isolé
+        // même s'il n'est pas exactement au centre de l'image.
+        [0.78, 0.58, 0.42].forEach(ratio => {
+            const cropW = Math.max(1, Math.round(width * ratio));
+            const cropH = Math.max(1, Math.round(height * ratio));
+            const positionsX = [...new Set([
+                0,
+                Math.round((width - cropW) / 2),
+                width - cropW
+            ])];
+            const positionsY = [...new Set([
+                0,
+                Math.round((height - cropH) / 2),
+                height - cropH
+            ])];
+
+            positionsY.forEach(y => positionsX.forEach(x => {
+                if (x || y || cropW !== width || cropH !== height) {
+                    regions.push({x, y, w: cropW, h: cropH});
+                }
+            }));
+        });
+    } else {
+        // Pour la caméra, limiter le travail à une zone centrale afin de
+        // conserver une détection fluide en continu.
+        const cropW = Math.round(width * 0.72);
+        const cropH = Math.round(height * 0.72);
+        regions.push({
+            x: Math.round((width - cropW) / 2),
+            y: Math.round((height - cropH) / 2),
+            w: cropW,
+            h: cropH
+        });
+    }
+
+    for (const region of regions) {
+        workCanvas.width = region.w;
+        workCanvas.height = region.h;
+        workContext.drawImage(
+            sourceCanvas,
+            region.x, region.y, region.w, region.h,
+            0, 0, region.w, region.h
+        );
+
+        const imageData = workContext.getImageData(0, 0, region.w, region.h);
+        const options = {inversionAttempts: "attemptBoth"};
+        let code = jsQR(imageData.data, imageData.width, imageData.height, options);
+        if (code) return code;
+
+        if (!thorough) continue;
+
+        // Deux traitements simples aident sur les photos peu contrastées,
+        // les impressions pâles et certains fonds colorés.
+        for (const threshold of [150, 190]) {
+            const adjusted = new Uint8ClampedArray(imageData.data);
+            for (let i = 0; i < adjusted.length; i += 4) {
+                const gray = Math.round(
+                    0.299 * adjusted[i] +
+                    0.587 * adjusted[i + 1] +
+                    0.114 * adjusted[i + 2]
+                );
+                const value = gray >= threshold ? 255 : 0;
+                adjusted[i] = value;
+                adjusted[i + 1] = value;
+                adjusted[i + 2] = value;
+            }
+
+            code = jsQR(adjusted, imageData.width, imageData.height, options);
+            if (code) return code;
+        }
+    }
+
+    return null;
+}
+
+
 function scanFromCamera() {
     if (!cameraStream) return;
 
@@ -151,30 +247,15 @@ function scanFromCamera() {
             scanCanvas.height
         );
 
-        const imageData = scanContext.getImageData(
-            0,
-            0,
-            scanCanvas.width,
-            scanCanvas.height
-        );
-
-        if (typeof jsQR === "function") {
-            const code = jsQR(
-                imageData.data,
-                imageData.width,
-                imageData.height
-            );
-
-            if (code) {
-                showScanResult(code.data);
-                return;
-            }
+        const code = decodeQrFromCanvas(scanCanvas, false);
+        if (code) {
+            showScanResult(code.data);
+            return;
         }
     }
 
     scanAnimation = requestAnimationFrame(scanFromCamera);
 }
-
 
 function stopCamera() {
     if (scanAnimation) {
@@ -208,47 +289,56 @@ fileInput.addEventListener("change", async () => {
 
     if (typeof jsQR !== "function") {
         alert("Le scanner d'image n'est pas disponible.");
+        fileInput.value = "";
         return;
     }
 
     const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
 
     image.onload = () => {
-        scanCanvas.width = image.naturalWidth;
-        scanCanvas.height = image.naturalHeight;
+        try {
+            // Réduire uniquement les images géantes pour éviter de saturer
+            // la mémoire du téléphone, tout en gardant assez de détails.
+            const maxDimension = 2400;
+            const scale = Math.min(
+                1,
+                maxDimension / Math.max(image.naturalWidth, image.naturalHeight)
+            );
 
-        scanContext.drawImage(
-            image,
-            0,
-            0,
-            scanCanvas.width,
-            scanCanvas.height
-        );
+            scanCanvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            scanCanvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            scanContext.drawImage(
+                image,
+                0,
+                0,
+                scanCanvas.width,
+                scanCanvas.height
+            );
 
-        const imageData = scanContext.getImageData(
-            0,
-            0,
-            scanCanvas.width,
-            scanCanvas.height
-        );
+            const code = decodeQrFromCanvas(scanCanvas, true);
 
-        const code = jsQR(
-            imageData.data,
-            imageData.width,
-            imageData.height
-        );
+            if (!code) {
+                alert("Aucun QR Code détecté. Essayez une image plus nette ou rapprochez le QR Code.");
+                return;
+            }
 
-        URL.revokeObjectURL(image.src);
-
-        if (!code) {
-            alert("Aucun QR Code détecté dans cette image.");
-            return;
+            showScanResult(code.data);
+        } catch (error) {
+            alert("Impossible d'analyser cette image. Essayez un autre fichier.");
+        } finally {
+            URL.revokeObjectURL(objectUrl);
+            fileInput.value = "";
         }
-
-        showScanResult(code.data);
     };
 
-    image.src = URL.createObjectURL(file);
+    image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        fileInput.value = "";
+        alert("Impossible d'ouvrir cette image.");
+    };
+
+    image.src = objectUrl;
 });
 
 
