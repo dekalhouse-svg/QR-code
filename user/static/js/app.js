@@ -126,6 +126,7 @@ async function openCamera() {
 
         cameraVideo.srcObject = cameraStream;
         cameraArea.classList.remove("hidden");
+        document.body.classList.add("camera-open");
         await cameraVideo.play();
 
         scanStatus.textContent = "Recherche d'un QR Code…";
@@ -270,6 +271,7 @@ function stopCamera() {
 
     cameraVideo.srcObject = null;
     cameraArea.classList.add("hidden");
+    document.body.classList.remove("camera-open");
 }
 
 
