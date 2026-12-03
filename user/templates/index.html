@@ -136,10 +136,14 @@
 
             <div id="cameraArea" class="camera-area hidden">
                 <video id="cameraVideo" playsinline></video>
-                <div class="camera-controls">
-                    <button class="button secondary-button" id="stopCameraBtn">Fermer la caméra</button>
+                <div class="camera-topbar">
+                    <strong>Scanner intelligent</strong>
+                    <button class="camera-close" id="stopCameraBtn" aria-label="Fermer la caméra">✕</button>
                 </div>
                 <p id="scanStatus" class="scan-status">Recherche d'un QR Code…</p>
+                <div class="camera-guide">
+                    <span>Aligner le code QR dans le cadre pour scanner</span>
+                </div>
             </div>
 
             <div id="scanResult" class="scan-result hidden">
