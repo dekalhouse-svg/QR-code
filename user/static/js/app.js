@@ -87,6 +87,9 @@ const cameraBtn = document.getElementById("cameraBtn");
 const fileBtn = document.getElementById("fileBtn");
 const fileInput = document.getElementById("fileInput");
 const cameraArea = document.getElementById("cameraArea");
+// Le scanner doit être un enfant direct de body : ainsi, aucun panneau,
+// conteneur ou règle de mise en page de la page ne peut le limiter.
+document.body.appendChild(cameraArea);
 const cameraVideo = document.getElementById("cameraVideo");
 const stopCameraBtn = document.getElementById("stopCameraBtn");
 const scanStatus = document.getElementById("scanStatus");
