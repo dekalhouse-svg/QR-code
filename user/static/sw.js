@@ -1,4 +1,4 @@
-const CACHE_NAME = "qr-code-v3";
+const CACHE_NAME = "qr-code-v1.0";
 const APP_SHELL = [
     "/",
     "/manifest.json",
